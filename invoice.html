@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ใบแจ้งหนี้ / INVOICE</title>
+  <link rel="stylesheet" href="/css/Home.css" />
+</head>
+<body class="page">
+  <main class="invoice">
+    <header class="invoice__head">
+      <div class="invoice__line"></div>
+      <h1 class="invoice__title">ใบแจ้งหนี้ / INVOICE</h1>
+    </header>
+
+    <!-- ส่วนหัวลูกค้าและเลขที่เอกสาร -->
+    <section class="invoice__meta">
+      <div>
+        <div class="grid meta-grid">
+          <span>ลูกค้า / Customer</span><strong id="cust-name">-</strong>
+          <span>ที่อยู่ / Address</span><strong id="cust-address">-</strong>
+          <span>เลขผู้เสียภาษี / Tax ID</span><strong id="cust-taxid">-</strong>
+          <span>ผู้ติดต่อ / Attention</span><strong id="cust-attn">-</strong>
+          <span>อ้างอิง / Ref</span><strong id="cust-ref">-</strong>
+        </div>
+      </div>
+
+      <div>
+        <div class="grid meta-grid">
+          <span>เลขที่ / No.</span><strong id="inv-no">-</strong>
+          <span>วันที่ / Issue</span><strong id="inv-date">-</strong>
+          <span>กำหนดชำระ / Due Date</span><strong id="due-date">-</strong>
+          <span>อีเมล / Email</span><strong id="cust-email">-</strong>
+          <span>โทร / Tell</span><strong id="cust-tel">-</strong>
+        </div>
+      </div>
+      
+    </section>
+
+    <!-- ตารางรายการ -->
+    <section class="invoice__table">
+      <div class="table-row table-row--head">
+        <div>รหัส ID</div>
+        <div>คำอธิบาย / Description</div>
+        <div>จำนวน Quantity</div>
+        <div>หน่วย Unit</div>
+        <div>ราคาต่อหน่วย Unit Price</div>
+        <div>มูลค่าก่อนภาษี Pre-Tax Amount</div>
+      </div>
+      <div id="items"></div>
+    </section>
+
+    <!-- หมายเหตุ -->
+    <section class="invoice__remarks">
+      <h3>หมายเหตุ / Remarks</h3>
+      <p id="remarks"></p>
+    </section>
+
+    <!-- ยอดรวม -->
+    <section class="invoice__totals">
+      <div class="totals-row">
+        <span>ราคาสุทธิสินค้า (บาท) / Pre- Amount</span>
+        <strong id="subtotal"></strong>
+      </div>
+      <div class="totals-row">
+        <span>ภาษีมูลค่าเพิ่ม (บาท) / VAT</span>
+        <strong id="vat"></strong>
+      </div>
+      <div class="totals-row">
+        <span>ภาษีหัก ณ ที่จ่าย (บาท) / Withheld Tax</span>
+        <strong id="withheld"></strong>
+      </div>
+      <div class="totals-row">
+        <span>จำนวนเงินที่ต้องชำระ (บาท) / Net to Pay</span>
+        <strong id="nettopay"></strong>
+      </div>
+      <div class="totals-row totals-row--grand">
+        <span>จำนวนเงินรวมทั้งสิ้น (บาท) / Grand Total</span>
+        <strong id="grand"></strong>
+      </div>
+    </section>
+
+    <div class="invoice__actions">
+      <a class="btn" href="Home.html">ย้อนกลับ</a>
+      <button class="btn btn-primary" onclick="window.print()">พิมพ์</button>
+    </div>
+  </main>
+
+  <script src="/js/Home.js"></script>
+  <script>
+    // โหลดข้อมูลใบแจ้งหนี้
+    const params = new URLSearchParams(window.location.search);
+    const citizenId = params.get('id');
+
+    const inv = window.InvoiceDB.getByCitizenId(citizenId);
+    if (!inv) {
+      alert('ไม่พบข้อมูลสำหรับเลขบัตรนี้');
+      window.location.href = 'Home.html';
+    } else {
+      renderInvoice(inv);
+    }
+
+    function renderInvoice(inv) {
+      // ฝั่งลูกค้า
+      setText('cust-name', inv.issuedTo?.company || inv.issuedTo?.name || '-');
+      setText('cust-address', inv.issuedTo?.address || '-');
+      setText('cust-taxid', inv.issuedTo?.taxId || '-');
+      setText('cust-attn', inv.issuedTo?.attention || '-');
+      setText('cust-ref', inv.reference || '-');
+      setText('cust-email', inv.issuedTo?.email || '-');
+      setText('cust-tel', inv.issuedTo?.tel || '-');
+
+      // เลขที่ / วันที่
+      setText('inv-no', inv.invoiceNo || '-');
+      setText('inv-date', inv.date || '-');
+      setText('due-date', inv.dueDate || '-');
+      
+      // รายการสินค้า/บริการ
+      const wrap = byId('items');
+      wrap.innerHTML = '';
+      (inv.items || []).forEach((it, idx) => {
+        const qty = num(it?.qty, 0);
+        const unitPrice = num(it?.unit, 0);
+        const amount = unitPrice * qty;
+        const row = document.createElement('div');
+        row.className = 'table-row';
+        row.innerHTML = `
+          <div>${escapeHtml(it?.id || it?.code || `P${String(idx+1).padStart(5, '0')}`)}</div>
+          <div>${escapeHtml(it?.desc || '-')}</div>
+          <div>${fmtNum(qty)}</div>
+          <div>${escapeHtml(it?.unitName || it?.unitLabel || '-')}</div>
+          <div>${fmtMoney(unitPrice)}</div>
+          <div>${fmtMoney(amount)}</div>`;
+        wrap.appendChild(row);
+      });
+
+      // คำนวณยอด
+      const subtotal = isFiniteNum(inv.subtotal) ? num(inv.subtotal) : (inv.items || []).reduce((s, it) => s + num(it.unit)*num(it.qty), 0);
+
+      const vatRate = isFiniteNum(inv.taxRate) ? num(inv.taxRate) : 0;
+      const vat = round2(subtotal * vatRate);
+
+      const grand = isFiniteNum(inv.total) ? num(inv.total) : subtotal + vat;
+
+      const withheldRate = isFiniteNum(inv.withheldRate) ? num(inv.withheldRate) : 0;
+      const withheldAmount = isFiniteNum(inv.withheldAmount) ? num(inv.withheldAmount) : round2(subtotal * withheldRate);
+
+      const netToPay = round2(grand - withheldAmount);
+
+      // อัปเดตยอด
+      setText('subtotal', fmtMoney(subtotal));
+      setText('vat', fmtMoney(vat));
+      setText('grand', fmtMoney(grand));
+      setText('withheld', fmtMoney(withheldAmount));
+      setText('nettopay', fmtMoney(netToPay));
+
+      // VAT
+      const vatPercent = Math.round(vatRate * 100);
+      const vatLabelSpan = byId('vat')?.previousElementSibling;
+      if (vatLabelSpan) {
+        const original = vatLabelSpan.textContent || '';
+        const replaced = original.replace(/\/\s*VAT.*$/i, `/ VAT (${vatPercent}%)`);
+        vatLabelSpan.textContent = replaced;
+      }
+    }
+
+    // Helpers
+    function byId(id){ return document.getElementById(id); }
+    function setText(id, text){ byId(id).textContent = text; }
+    function num(v, d=0){ const n = Number(v); return isFinite(n) ? n : d; }
+    function isFiniteNum(v){ return Number.isFinite(Number(v)); }
+    function round2(n){ return Math.round((Number(n)||0)*100)/100; }
+    function fmtNum(n){ return Number(n).toLocaleString(undefined, {maximumFractionDigits:2}); }
+    function fmtMoney(n){ return '฿' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2}); }
+    function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
+  </script>
+</body>
+</html>

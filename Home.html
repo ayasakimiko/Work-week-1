@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Home</title>
+  <link rel="stylesheet" href="css/Home.css" />
+</head>
+<body class="page page-center">
+  <main class="card card--narrow">
+    <h1 class="title">ตรวจสอบใบแจ้งหนี้</h1>
+    <p class="muted">กรอก <strong>เลขบัตรประชาชน 13 หลัก</strong> เพื่อตรวจสอบหนี้</p>
+
+    <form id="lookup-form" class="form">
+      <label for="citizenId" class="label">ใส่เลขบัตรประชาชน</label>
+      <input id="citizenId" name="citizenId" class="input" inputmode="numeric" autocomplete="off" placeholder="เช่น 14*****(ใส่มั่วเลยครับ)" maxlength="13" required />
+      <p id="error" class="error" aria-live="polite"></p>
+      <button type="submit" class="btn btn-primary">ตกลง</button>
+    </form>
+
+  </main>
+
+  <script src="/js/Home.js"></script>
+  <script>
+    const form = document.getElementById('lookup-form');
+    const cid  = document.getElementById('citizenId');
+    const err  = document.getElementById('error');
+    let errTimeout;
+
+    form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const value = (cid.value || '').replace(/\D/g, '');
+
+    if (!value || value.length !== 13) {
+      clearTimeout(errTimeout);
+      err.classList.remove('hidden'); 
+      void err.offsetWidth;
+      err.textContent = 'กรุณากรอกเลขบัตร 13 หลักให้ถูกต้อง';
+      cid.focus();
+      errTimeout = setTimeout(() => {err.classList.add('hidden');}, 1100);
+      return;
+    }
+      window.location.href = `invoice.html?id=${encodeURIComponent(value)}`;
+    });
+  </script>
+</body>
+</html>
+
